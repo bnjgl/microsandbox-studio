@@ -24,7 +24,7 @@ The app does only a few things and keeps them simple:
 ## Download
 
 > [!IMPORTANT]
-> Microsandbox Studio needs Microsandbox on your computer. Before you install the app, set up your system as described in the [Microsandbox quickstart](https://docs.microsandbox.dev/getting-started/quickstart).
+> Microsandbox Studio brings Microsandbox with it, so you do not install it separately. Your computer still has to meet its requirements. Before you install the app, check them in the [Microsandbox quickstart](https://docs.microsandbox.dev/getting-started/quickstart).
 
 Get the installer for your system from the [releases page](https://github.com/bnjgl/microsandbox-studio/releases)
 
