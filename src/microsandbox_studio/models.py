@@ -35,7 +35,7 @@ Text = Annotated[str, StringConstraints(pattern=r"^[^\x00]*$")]
 
 
 class SecretSettings(BaseModel):
-    value: Annotated[Text, Field(min_length=1)]
+    value: Text = ""
     allow: list[str]
 
     @field_validator("allow")

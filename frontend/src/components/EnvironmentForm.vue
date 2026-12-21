@@ -28,7 +28,7 @@ const names = computed(() => [...rows.value.variables, ...rows.value.secrets].ma
   </p>
   <v-row v-for="(row, index) in rows.secrets" :key="`s${index}`" dense align="center">
     <v-col cols="12" sm="3"><v-text-field v-model="row.name" label="Name" variant="outlined" density="compact" hide-details="auto" :rules="[variableName, once(names, 'Used twice')]" class="font-monospace" :disabled="disabled" /></v-col>
-    <v-col cols="12" sm="4"><v-text-field v-model="row.value" label="Value" type="password" variant="outlined" density="compact" hide-details="auto" :rules="[required]" :disabled="disabled" /></v-col>
+    <v-col cols="12" sm="4"><v-text-field v-model="row.value" label="Value" type="password" variant="outlined" density="compact" hide-details="auto" :placeholder="row.stored ? '••••••••' : ''" :persistent-placeholder="row.stored" :rules="[value => row.stored || required(value)]" :disabled="disabled" /></v-col>
     <v-col cols="11" sm="4"><v-text-field v-model="row.allow" label="Allowed hosts" placeholder="api.example.com" variant="outlined" density="compact" hide-details="auto" :rules="[hosts]" :disabled="disabled" /></v-col>
     <v-col cols="1" class="text-right"><v-btn icon="mdi-close" size="small" variant="text" aria-label="Remove secret" :disabled="disabled" @click="rows.secrets.splice(index, 1)" /></v-col>
   </v-row>

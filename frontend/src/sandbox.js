@@ -42,9 +42,9 @@ export const emptyRows = () => ({ variables: [], secrets: [] })
 export const newVariable = () => ({ name: '', value: '' })
 export const newSecret = () => ({ name: '', value: '', allow: '' })
 
-export const toRows = settings => ({
+export const toRows = (settings, stored = true) => ({
   variables: Object.entries(settings.env).map(([name, value]) => ({ name, value })),
-  secrets: Object.entries(settings.secrets).map(([name, secret]) => ({ name, value: secret.value, allow: secret.allow.join(', ') })),
+  secrets: Object.entries(settings.secrets).map(([name, secret]) => ({ name, value: '', allow: secret.allow.join(', '), stored })),
 })
 
 export const fromRows = ({ variables, secrets }) => ({

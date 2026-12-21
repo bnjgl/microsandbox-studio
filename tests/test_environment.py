@@ -21,7 +21,6 @@ def test_settings_clean_hosts():
         ({"env": {"1X": "v"}}, "env.1X.\\[key\\]"),
         ({"env": {"A": "v"}, "secrets": {"A": {"value": "x", "allow": ["a"]}}}, "both a variable and a secret"),
         ({"secrets": {"A": {"value": "x", "allow": [" "]}}}, "at least one allowed host"),
-        ({"secrets": {"A": {"value": "", "allow": ["a"]}}}, "secrets.A.value"),
         ({"env": {"A": "x\0"}}, "env.A"),
     ],
 )
@@ -43,6 +42,33 @@ def test_from_config_refuses_secrets_set_up_outside_the_app(stored_config):
     stored_config["network"]["secrets"]["secrets"][0]["source"] = {"kind": "env", "var": "GH_TOKEN"}
     with pytest.raises(ValueError, match="TOKEN: secret set up outside Microsandbox Studio"):
         environment.from_config(StoredConfig.model_validate(stored_config), {})
+
+
+def test_from_config_accepts_secrets_microsandbox_stored(stored_config):
+    stored_config["network"]["secrets"]["secrets"][0]["source"] = {"kind": "store", "reference": "msb-managed/abc"}
+    secrets = environment.from_config(StoredConfig.model_validate(stored_config), {}).secrets
+    assert secrets["TOKEN"].model_dump() == {"value": "", "allow": ["api.github.com"]}
+
+
+def test_from_config_refuses_secrets_from_the_users_store(stored_config):
+    stored_config["network"]["secrets"]["secrets"][0]["source"] = {"kind": "store", "reference": "github/token"}
+    with pytest.raises(ValueError, match="TOKEN: secret set up outside Microsandbox Studio"):
+        environment.from_config(StoredConfig.model_validate(stored_config), {})
+
+
+def test_modify_patch_keeps_a_stored_value_when_left_empty():
+    before = settings(TOKEN={"value": "", "allow": ["a.com"]}, KEEP={"value": "", "allow": ["k.com"]})
+    after = settings(TOKEN={"value": "", "allow": ["b.com"]}, KEEP={"value": "", "allow": ["k.com"]})
+    assert environment.modify_patch(after, before)["secrets"] == {"TOKEN": {"allowed_hosts": ["b.com"]}}
+
+
+def test_a_new_secret_needs_a_value():
+    with pytest.raises(ValueError, match="NEW: enter a value"):
+        environment.modify_patch(settings(NEW={"value": "", "allow": ["a.com"]}), settings())
+    with pytest.raises(ValueError, match="A: enter a value"):
+        environment.create_secrets(settings(A={"value": "", "allow": ["a.com"]}))
+    with pytest.raises(ValueError, match="B: enter a value"):
+        environment.check_values(settings(B={"value": "", "allow": ["b.com"]}))
 
 
 def test_modify_patch_only_contains_changes():

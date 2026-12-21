@@ -21,21 +21,21 @@ const defaults = (source = props.restore?.sandbox) => source ? {
   name: '', image: 'mcr.microsoft.com/devcontainers/base:ubuntu-24.04', cpus: 1, memory: 1024,
   folders: [], environment: emptyRows(), network: defaultNetwork(),
 }
-const form = ref(defaults()), formRef = ref(null)
+const form = ref(defaults()), formRef = ref(null), panels = ref([])
 const { busy: creating, error, run } = useTask()
 
 let formFor = null
 watch(open, isOpen => {
   if (!isOpen || props.restore === formFor) return
   formFor = props.restore; form.value = defaults(); error.value = ''
-  if (props.restore) run(async () => { form.value.environment = toRows(await api().get_environment(props.restore.sandbox.name)) })
+  if (props.restore) run(async () => { form.value.environment = toRows(await api().get_environment(props.restore.sandbox.name), false) })
 }, { immediate: true })
 const variables = computed(() => fromRows(form.value.environment))
 const hostPorts = computed(() => form.value.network.ports.map(port => port.host))
 const counts = computed(() => ({ variables: Object.keys(variables.value.env).length, secrets: Object.keys(variables.value.secrets).length }))
 
 async function create() {
-  if (!(await formRef.value.validate()).valid) { error.value = 'Check the marked fields.'; return }
+  if (!(await formRef.value.validate()).valid) { panels.value = [0, 1, 2]; error.value = 'Check the marked fields.'; return }
   return run(async () => {
     const { name, image, cpus, memory, folders, network } = form.value
     const settings = { name: name.trim(), cpus, memory, folders: folders.map(folder => folder.source), environment: variables.value, network }
@@ -56,7 +56,7 @@ async function create() {
         <v-form ref="formRef" validate-on="blur">
         <v-alert v-if="error" type="error" variant="tonal" class="mb-4 text-pre-wrap">{{ error }}</v-alert>
         <v-alert v-if="restore" type="info" variant="tonal" density="compact" class="mb-4">
-          Creates a new sandbox with the files of {{ restore.sandbox.name }} from {{ snapshotDate(restore.snapshot.created) }}. The image comes from the snapshot.
+          Creates a new sandbox with the files of {{ restore.sandbox.name }} from {{ snapshotDate(restore.snapshot.created) }}. The image comes from the snapshot.{{ form.environment.secrets.length ? ' Secret values cannot be read back, so enter them again.' : '' }}
         </v-alert>
         <v-text-field v-model="form.name" label="Name" placeholder="devbox" variant="outlined" :rules="[sandboxName]" autofocus class="mb-2" :disabled="creating" />
         <v-text-field v-model="form.image" label="Container image" variant="outlined" :rules="[required]" class="mb-2" :disabled="creating || !!restore" />
@@ -65,8 +65,8 @@ async function create() {
           <v-col cols="6"><v-select v-model="form.memory" label="Memory (MiB)" :items="MEMORY_CHOICES" variant="outlined" :disabled="creating" /></v-col>
         </v-row>
 
-        <v-expansion-panels variant="accordion" multiple>
-          <v-expansion-panel>
+        <v-expansion-panels v-model="panels" variant="accordion" multiple>
+          <v-expansion-panel eager>
             <v-expansion-panel-title>
               <v-icon class="mr-3" color="primary">mdi-key-variant</v-icon>Variables &amp; secrets
               <v-spacer /><span class="text-body-small text-medium-emphasis mr-2">{{ environmentSummary(counts) }}</span>
@@ -74,7 +74,7 @@ async function create() {
             <v-expansion-panel-text><EnvironmentForm v-model="form.environment" :disabled="creating" /></v-expansion-panel-text>
           </v-expansion-panel>
 
-          <v-expansion-panel>
+          <v-expansion-panel eager>
             <v-expansion-panel-title>
               <v-icon class="mr-3" color="primary">mdi-lan</v-icon>Network
               <v-spacer /><span class="text-body-small text-medium-emphasis mr-2">{{ networkSummary(form.network) }}</span>
@@ -98,7 +98,7 @@ async function create() {
             </v-expansion-panel-text>
           </v-expansion-panel>
 
-          <v-expansion-panel>
+          <v-expansion-panel eager>
             <v-expansion-panel-title>
               <v-icon class="mr-3" color="primary">mdi-folder-multiple-outline</v-icon>Workspace folders
               <v-spacer /><span class="text-body-small text-medium-emphasis mr-2">{{ workspaceSummary(form.folders) }}</span>

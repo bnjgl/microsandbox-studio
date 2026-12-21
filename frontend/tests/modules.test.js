@@ -5,7 +5,8 @@ import { defaultNetwork, emptyRows, environmentSummary, fromRows, hosts, modeDes
 test('environment rows round trip and skip rows without a name', () => {
   const settings = { env: { MODE: 'dev' }, secrets: { TOKEN: { value: '', allow: ['a.com', 'b.com'] } } }
   const rows = toRows(settings)
-  assert.deepEqual(rows.secrets, [{ name: 'TOKEN', value: '', allow: 'a.com, b.com' }])
+  assert.deepEqual(rows.secrets, [{ name: 'TOKEN', value: '', allow: 'a.com, b.com', stored: true }])
+  assert.equal(toRows(settings, false).secrets[0].stored, false)
   assert.deepEqual(fromRows(rows), settings)
   assert.deepEqual(fromRows({ variables: [{ name: ' ', value: 'x' }, { name: ' A ', value: '1' }], secrets: [] }), { env: { A: '1' }, secrets: {} })
   assert.deepEqual(fromRows(emptyRows()), { env: {}, secrets: {} })

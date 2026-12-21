@@ -15,8 +15,8 @@ def test_everything_the_app_reads_from_a_stored_config(stored, image_env):
     assert environment.from_config(stored, image_env).model_dump() == {
         "env": {"MODE": "dev", "EXTRA": "1"},
         "secrets": {
-            "TOKEN": {"value": "token-value", "allow": ["api.github.com"]},
-            "INLINE": {"value": "plain", "allow": ["x.com"]},
+            "TOKEN": {"value": "", "allow": ["api.github.com"]},
+            "INLINE": {"value": "", "allow": ["x.com"]},
         },
     }
 

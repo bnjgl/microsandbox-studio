@@ -10,7 +10,7 @@ authors = [
 ]
 requires-python = ">=3.12"
 dependencies = [
-    "microsandbox==0.7.16",
+    "microsandbox==0.8.5",
     "pydantic>=2.14.1",
     "pywebview>=6.2.1",
     "pygobject; sys_platform == 'linux'",

@@ -6,7 +6,7 @@ from pathlib import Path, PurePosixPath
 from typing import Any
 
 import webview
-from microsandbox import Image, ModificationPolicy, Sandbox, SandboxStatus, Snapshot, resolve_runtime
+from microsandbox import Checkpoint, Image, ModificationPolicy, Sandbox, SandboxStatus, Snapshot, resolve_runtime
 from microsandbox.errors import ImageNotFoundError
 from pydantic import ValidationError
 
@@ -55,6 +55,7 @@ class Api:
     @async_to_sync
     async def restore_snapshot(self, reference: str, sandbox: dict[str, Any]) -> None:
         new = SandboxSettings.model_validate(sandbox)
+        environment.check_values(new.environment)
         volumes = workspaces.volumes(new.folders)
         sdk_network = network.sdk(new.network)
         await Sandbox.restore(
@@ -65,32 +66,31 @@ class Api:
             network_policy=sdk_network.policy,
             ports=sdk_network.ports,
             volumes=volumes,
-            allow_missing_resources=True,
-        )
-        await self._modify(
-            new.name,
             labels={network.MODE_LABEL: new.network.mode},
             workdir=next(iter(volumes), None),
-            **await self._environment_patch(new.name, new.environment),
+            allow_missing_resources=True,
         )
+        patch = await self._environment_patch(new.name, new.environment)
+        if any(patch.values()):
+            await self._modify(new.name, **patch)
 
     @async_to_sync
     async def take_snapshot(self, name: str) -> None:
-        await Snapshot.create(from_sandbox=name)
+        await Checkpoint.create(from_sandbox=name, group=name)
 
     @async_to_sync
-    async def delete_snapshot(self, name: str, reference: str) -> None:
-        await self._remove_snapshot(name, reference)
+    async def delete_snapshot(self, reference: str) -> None:
+        await Checkpoint.remove_by_reference(reference, force=True)
 
     @async_to_sync
     async def upload_file(self, name: str, folder: str, filename: str, data: str) -> None:
-        sandbox = await (await Sandbox.get(name)).connect()
+        sandbox = await Sandbox.get(name)
         await sandbox.fs.mkdir(folder)
         await sandbox.fs.write(str(PurePosixPath(folder, filename)), base64.b64decode(data))
 
     @async_to_sync
     async def start_sandbox(self, name: str) -> None:
-        if (await Sandbox.get(name)).status != SandboxStatus.RUNNING:
+        if await (await Sandbox.get(name)).status() != SandboxStatus.RUNNING:
             await Sandbox.start(name, detached=True)
 
     @async_to_sync
@@ -101,9 +101,9 @@ class Api:
     async def delete_sandbox(self, name: str) -> None:
         await self._stop(name)
         await (await Sandbox.get(name)).destroy()
-        for snapshot in await Snapshot.list():
-            if snapshot.group == name:
-                await self._remove_snapshot(name, snapshot.reference)
+        for group in await Snapshot.list():
+            if group.name == name:
+                await group.remove()
 
     @async_to_sync
     async def save_resources(self, name: str, cpus: int, memory: int) -> None:
@@ -148,22 +148,23 @@ class Api:
     async def _cards(self) -> list[dict[str, Any]]:
         handles = (await Sandbox.list_with(limit=MAX_SANDBOXES)).sandboxes
         images: dict[str, dict[str, str]] = {}
-        snapshots = sorted(await Snapshot.list(), key=lambda item: item.created_at, reverse=True)
+        snapshots = sorted(await Checkpoint.list(), key=lambda item: item.created_at, reverse=True)
         cards = sorted(
             [await self._card(handle, images, snapshots) for handle in handles], key=lambda item: item["name"].lower()
         )
         ssh.write_config(self._ssh_paths(), [card["name"] for card in cards if card.get("host")])
         return cards
 
-    async def _card(self, handle: Any, images: dict[str, dict[str, str]], snapshots: list[Any]) -> dict[str, Any]:
+    async def _card(self, handle: Sandbox, images: dict[str, dict[str, str]], snapshots: list[Any]) -> dict[str, Any]:
+        status = (await handle.status()).value
         try:
-            stored = StoredConfig.model_validate_json(handle.config_json)
+            stored = StoredConfig.model_validate((await handle.config())["spec"])
         except ValidationError:
             problem = "Microsandbox Studio cannot read this sandbox's configuration."
-            return {"name": handle.name, "status": handle.status.value, "image": "—", "problem": problem}
+            return {"name": handle.name, "status": status, "image": "—", "problem": problem}
         return {
             "name": handle.name,
-            "status": handle.status.value,
+            "status": status,
             "image": stored.image_label,
             "workdir": stored.runtime.workdir or "",
             "cpus": stored.resources.cpus,
@@ -179,12 +180,6 @@ class Api:
             "host": ssh.alias(handle.name) if is_ssh_name(handle.name) else None,
         }
 
-    async def _remove_snapshot(self, name: str, reference: str) -> None:
-        others = [item for item in await Snapshot.list() if item.group == name and item.reference != reference]
-        if others:
-            await Snapshot.group_head(f"{name}:{max(others, key=lambda item: item.created_at).name}")
-        await Snapshot.remove(reference, force=True)
-
     async def _environment_patch(self, name: str, after: EnvironmentSettings) -> dict[str, Any]:
         stored = await self._stored(name)
         return environment.modify_patch(after, environment.from_config(stored, await self._image_env(stored, {})))
@@ -197,15 +192,17 @@ class Api:
                 image = (await Image.inspect(reference)).config
             except ImageNotFoundError:
                 image = None
-            images[reference] = dict(item.partition("=")[::2] for item in image.env) if image else {}
+            images[reference] = (
+                {key: value for key, _, value in (item.partition("=") for item in image.env)} if image else {}
+            )
         return images[reference]
 
     async def _stored(self, name: str) -> StoredConfig:
-        return StoredConfig.model_validate_json((await Sandbox.get(name)).config_json)
+        return StoredConfig.model_validate((await (await Sandbox.get(name)).config())["spec"])
 
     async def _stop(self, name: str) -> None:
         sandbox = await Sandbox.get(name)
-        if sandbox.status != SandboxStatus.STOPPED:
+        if await sandbox.status() != SandboxStatus.STOPPED:
             await sandbox.stop()
 
     async def _modify(

@@ -29,7 +29,7 @@ const CONFIRM = {
   },
   snapshot: {
     title: 'Delete', question: 'Delete this snapshot?', text: 'The snapshot is removed permanently. Sandboxes restored from it are kept.', color: 'error',
-    run: () => api().delete_snapshot(name, removing.value.reference), done: 'Snapshot deleted.',
+    run: () => api().delete_snapshot(removing.value.reference), done: 'Snapshot deleted.',
   },
 }
 const menu = computed(() => [

@@ -35,6 +35,11 @@ class PublishedPort(_Stored):
 class SecretSource(_Stored):
     kind: str
     var: str | None = None
+    reference: str | None = None
+
+    @property
+    def managed(self) -> bool:
+        return self.kind == "store" and (self.reference or "").startswith("msb-managed/")
 
 
 class StoredSecret(_Stored):

@@ -1,7 +1,7 @@
 from pathlib import Path, PurePosixPath
 from typing import Any
 
-from microsandbox import Volume
+from microsandbox import MountConfig, Volume
 
 from .config import StoredConfig
 
@@ -22,7 +22,7 @@ def with_targets(sources: list[str]) -> list[dict[str, str]]:
     return folders
 
 
-def volumes(sources: list[str]) -> dict[str, Volume]:
+def volumes(sources: list[str]) -> dict[str, MountConfig]:
     return {folder["target"]: Volume.bind(folder["source"]) for folder in with_targets(sources)}
 
 

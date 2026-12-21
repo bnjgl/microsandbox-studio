@@ -32,13 +32,13 @@ You need macOS 14 or later on Apple Silicon, Linux with KVM, or Windows with the
 
 The macOS app is not signed by Apple. On the first start allow it under **System Settings > Privacy & Security**.
 
-On Linux the app does not bring its own Python. Install Python 3.12 or later first.
+On Linux the app does not bring its own Python. Install Python 3.12 or later first. Secrets need a keyring service such as GNOME Keyring. Without one, add `"secrets": { "store": "file" }` to `~/.microsandbox/config.json`.
 
 ## Create a sandbox
 
 Click **New sandbox**, give it a name and pick an image. The default image is an Ubuntu development image with Git and curl.
 
-You can add variables and secrets, choose the network and add folders from your computer. Programs in the sandbox only see a placeholder for each secret. Microsandbox puts in the real value on the way to the hosts you allow.
+You can add variables and secrets, choose the network and add folders from your computer. Programs in the sandbox only see a placeholder for each secret. Microsandbox puts in the real value on the way to the hosts you allow. It keeps the value in your system's keychain, so the app cannot show it again later. To change a secret, enter a new value.
 
 The network and the folders are fixed once the sandbox exists. Everything else can be changed later on its card. To use another network or other folders, take a snapshot under **Snapshots** and restore it into a new sandbox.
 
